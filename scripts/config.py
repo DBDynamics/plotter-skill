@@ -47,4 +47,4 @@ WINDOW_HEIGHT = 800
 # 轨迹通过 scp 上传、ssh 在设备上播放; 设备端脚本需先部署 (python deploy.py)
 DEVICE_IP = "192.168.10.109"
 DEVICE_USER = "root"
-REMOTE_DIR = "/root/plotter"   # 设备端轨迹/脚本目录
+REMOTE_DIR = "/root"   # 设备端工作目录: 脚本/轨迹均部署到 /root

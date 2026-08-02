@@ -13,7 +13,7 @@
 ## 架构
 
 ```
-[PC] scripts/ 生成轨迹 NPY ──scp──► [V3s 控制器 192.168.10.109] /root/plotter/
+[PC] scripts/ 生成轨迹 NPY ──scp──► [V3s 控制器 192.168.10.109] /root/
                                       python play_trajectory.py   ◄──ssh──
 ```
 
@@ -37,6 +37,26 @@ python scripts/draw_and_play.py --type image --input data/sun.png
 python scripts/draw_and_play.py --type compose --image data/sun.png --text "阳光正好" -s 5
 ```
 
+> 部署与上传使用 `scp -O`（legacy 协议）：设备端 V3s 精简系统未安装
+> sftp-server，默认 SFTP 协议会连接失败。该处理已内置在脚本中，无需手动干预。
+
+## 实测示例
+
+已在真机（V3s 控制器 192.168.10.109）验证通过：
+
+```bash
+# 汉字按笔顺书写, 字高自动铺满画布 (~82s)
+python scripts/draw_and_play.py --type text --content "测试成功" -o test_success.npy
+
+# 指定 10mm 小字, 居中绘制 (~6s)
+python scripts/draw_and_play.py --type text --content "测试成功" -o test_10mm.npy -f 10 -s 5
+```
+
+实测要点：
+- 设备端工作目录为 `/root`（脚本与轨迹均部署于此），`libpro.py`/`libio.py` 系统库也位于该目录，播放脚本可直接导入
+- `-f 10` 时轨迹范围 X[57.3,92.7] Y[120,128.1]，四字约 35×8mm，位于画布中央
+- 播放完成后设备自动回到原点
+
 常用参数（`draw_and_play.py`）：
 
 | 参数 | 说明 |
@@ -47,7 +67,7 @@ python scripts/draw_and_play.py --type compose --image data/sun.png --text "阳�
 | `--fit` | 图片适配：`居中留白`（默认）/ `拉伸填满` |
 | `--no-upload` | 仅本地生成，不上传 |
 | `--no-play` | 生成+上传，不播放 |
-| `--ip / --user / --dir` | 覆盖设备配置（默认 192.168.10.109 / root / /root/plotter） |
+| `--ip / --user / --dir` | 覆盖设备配置（默认 192.168.10.109 / root / /root） |
 
 ## 坐标约定
 

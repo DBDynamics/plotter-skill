@@ -18,7 +18,7 @@ scripts/  (trajectory generation)  device/  (playback, via scp deploy)
 ```
 
 - **scripts/** — PC-side trajectory generation (Python 3.9+, see requirements.txt)
-- **device/** — runs on the V3s controller (`root@192.168.10.109`, dir `/root/plotter`)
+- **device/** — runs on the V3s controller (`root@192.168.10.109`, dir `/root`)
   depends on the pre-installed `libpro`/`libio` system libraries
 - **data/** — fonts + stroke data; Chinese stroke data downloads on demand
 - **outputs/** — generated trajectory files (gitignored)
@@ -35,7 +35,9 @@ python scripts/deploy.py
 
 Prerequisite: SSH passwordless login to the device (or set up keys). Device
 address can be changed in `scripts/config.py` (DEVICE_IP / DEVICE_USER /
-REMOTE_DIR).
+REMOTE_DIR; default remote working dir is `/root`). Deploy/upload use
+`scp -O` (legacy protocol) because the V3s system has no sftp-server —
+handled inside the scripts, no manual steps needed.
 
 ## Drawing
 
@@ -102,7 +104,7 @@ python scripts/check_traj.py outputs/trajectory.npy
 python scripts/deploy.py
 
 # Run playback manually on the device
-ssh root@192.168.10.109 "cd /root/plotter && python3 play_trajectory.py trajectory.npy"
+ssh root@192.168.10.109 "cd /root && python3 play_trajectory.py trajectory.npy"
 ```
 
 ## Data & licensing

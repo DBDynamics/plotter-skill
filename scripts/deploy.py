@@ -6,7 +6,7 @@
 推送到设备 <REMOTE_DIR> 目录。设备上的 libpro/libio 为系统库, 无需部署。
 
 用法:
-    python deploy.py                # 部署到 root@192.168.10.109:/root/plotter
+    python deploy.py                # 部署到 root@192.168.10.109:/root
     python deploy.py --ip 1.2.3.4   # 指定 IP
 """
 
@@ -47,7 +47,7 @@ def main():
         src = os.path.join(DEVICE_DIR, f)
         print(f"  ↑ {f}")
         subprocess.run(
-            ["scp", src, f"{host}:{args.dir}/"], check=True
+            ["scp", "-O", src, f"{host}:{args.dir}/"], check=True
         )
     print(f"✓ 已部署 {len(scripts)} 个脚本到 {host}:{args.dir}")
 

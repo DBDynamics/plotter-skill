@@ -107,7 +107,7 @@ def gen_trajectory(args) -> str:
 
 
 def upload(path: str, host: str, remote_dir: str):
-    subprocess.run(["scp", path, f"{host}:{remote_dir}/"], check=True)
+    subprocess.run(["scp", "-O", path, f"{host}:{remote_dir}/"], check=True)
     print(f"✓ 已上传 {os.path.basename(path)} -> {host}:{remote_dir}/")
 
 
