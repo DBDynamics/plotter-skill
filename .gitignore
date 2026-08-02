@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 生成的轨迹文件
+outputs/
+*.npy
+
+# 汉字数据缓存 (运行时按需下载)
+data/hanzi/*
+!data/hanzi/.gitkeep
+
+# 设备标定文件
+origin_offset.npy
+
+# 编辑器
+.vscode/
+.idea/

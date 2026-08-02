@@ -1,0 +1,6 @@
+# PC 端轨迹生成依赖 (Python 3.9+)
+numpy
+opencv-python
+scikit-image
+uharfbuzz
+freetype-py
