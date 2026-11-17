@@ -58,12 +58,19 @@ def extract_skeleton_contours(
     img_rgb: np.ndarray,
     binary_thresh: int = 120,
     min_len: int = 10,
+    adaptive: bool = False,
+    block_size: int = 31,
+    c_offset: int = 5,
 ) -> tuple[np.ndarray, list[np.ndarray]]:
     """
     二值化 + 骨架化 + 轮廓提取
 
     适用于线条图/线稿(黑笔白底)。将线条骨架化为单像素宽度的中心线,
     再提取轮廓，不会产生双线.
+
+    adaptive=True 时用高斯自适应阈值 (ADAPTIVE_THRESH_GAUSSIAN_C):
+    适合照片/灰度渐变图转单线稿 — 局部暗区不会被整片当前景,
+    只保留真实结构线, 避免色块区域骨架化产生的噪声分叉。
 
     返回:
         skeleton_img: 骨架化结果图 (H, W)
@@ -72,8 +79,14 @@ def extract_skeleton_contours(
     gray = cv2.cvtColor(img_rgb, cv2.COLOR_RGB2GRAY)
     h, w = gray.shape
 
-    # 反相二值化: 黑色线条 → 白色前景
-    _, binary = cv2.threshold(gray, binary_thresh, 255, cv2.THRESH_BINARY_INV)
+    if adaptive:
+        # 自适应阈值: 局部均值比较, 适合光照/亮度不均的照片
+        binary = cv2.adaptiveThreshold(
+            gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY_INV, block_size, c_offset)
+    else:
+        # 反相二值化: 黑色线条 → 白色前景
+        _, binary = cv2.threshold(gray, binary_thresh, 255, cv2.THRESH_BINARY_INV)
 
     # 骨架化: 压缩到单像素宽度的中心线
     skeleton = (skeletonize(binary > 0) * 255).astype(np.uint8)

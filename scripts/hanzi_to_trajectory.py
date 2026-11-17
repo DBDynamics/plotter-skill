@@ -211,14 +211,19 @@ def _generate_char_trajectory(
         #   英文: 数据 Y-down (标准 SVG), 机器翻转显示 → 生成端必须
         #         围绕 SVG 基线 y=1024 翻转, 基线保持不变
         #   汉字: 数据 Y-up (y 大=上), 天生与机器显示相反 → 生成端
-        #         不翻转即可在纸上正立, 字脚(min_y_svg)对齐基线 1024,
-        #         保证与英文基线同一水平
-        y_shift = (1024.0 - min_y_svg) if vertical_center else 0.0
-
+        #         不翻转即可在纸上正立
+        # 垂直定位:
+        #   汉字统一按"字框底部"对齐基线: canvas_y = y_svg*scale + base_y
+        #   (字框底部 y=0 → base_y, 字框顶部 y=1024 → base_y+字高)。
+        #   修复: 旧实现用 y_shift=1024-min_y 把"笔画最低点"对齐基线,
+        #   导致笔画偏下的字(如"一"横画 y[372,434])被压到字框最底部,
+        #   字不居中。新实现所有字共享同一字框, 笔画在框内自然位置。
         if _is_latin(char):
             y_svg = 2 * 1024.0 - pts[:, 1]
+            y_shift = (1024.0 - min_y_svg) if vertical_center else 0.0
         else:
             y_svg = pts[:, 1]
+            y_shift = 1024.0 if vertical_center else 0.0
         canvas_x = (pts[:, 0] - min_x) * scale + offset_x
         canvas_y = (y_svg + y_shift) * scale + offset_y
         pts_mm = np.column_stack([canvas_x, canvas_y])
@@ -298,7 +303,11 @@ def _split_segments(text: str) -> list[tuple[str, str]]:
         nonlocal cur
         if cur and cur_kind not in (None, 'other'):
             seg = ''.join(cur)
-            if not (cur_kind == 'latin' and not seg.strip()):
+            if cur_kind == 'latin' and not seg.strip():
+                # 纯空格段: 中文之间的空格要保留 (标点→空格 的停顿间隔), 行首空格丢弃
+                if segs:
+                    segs.append((cur_kind, seg))
+            else:
                 segs.append((cur_kind, seg))
         cur = []
 

@@ -54,8 +54,23 @@ def main():
                         help=f"图片处理模式 (默认: {MODE_OPTIONS[1]})")
     parser.add_argument("--text-bottom", type=float, default=None,
                         help="手动定位: 文字底部 Y (mm, 越大文字在纸上越靠上), 默认总体居中")
+    parser.add_argument("--text-top", action="store_true",
+                        help="文字在上、图片在下 (默认: 图片在上、文字在下)")
     parser.add_argument("--text-gap", type=float, default=None,
                         help="图片与文字间距 (mm), 默认 5")
+    parser.add_argument("--char-h", type=float, default=None,
+                        help="手动指定字高 mm (默认自动: 按文字区可用高度, 上限12)")
+    parser.add_argument("--max-img-h", type=float, default=None,
+                        help="手动限制图片最大高度 mm (默认自动; 竖长图可设小值留文字空间)")
+    parser.add_argument("--adaptive", action="store_true",
+                        help="照片转单线: 线条骨架模式用自适应阈值 (适合照片/灰度图, 避免暗区噪声)")
+    parser.add_argument("--order", default="semantic",
+                        choices=["semantic", "weighted", "nearest"],
+                        help="图片绘制顺序: semantic 语义元素(默认,先主体后标注,逐个画完整) | "
+                             "weighted 尺寸加权就近 | nearest 最近邻")
+    parser.add_argument("--replace-text", default=None,
+                        help="图内文字替换: 按 上→下/左→右 顺序给出各文字块内容, 用 ; 分隔; "
+                             "图中原有文字会被剔除, 改用字体按笔顺在相同位置书写")
     args = parser.parse_args()
 
     # ── 文字行数 ──
@@ -74,7 +89,11 @@ def main():
     gap = args.text_gap if args.text_gap is not None else DEFAULT_TEXT_GAP_MM
     avail_text = (CANVAS_HEIGHT_MM - 2 * MIN_LAYOUT_MARGIN_MM
                   - gap - MIN_IMAGE_H_MM)
-    char_h = min(MAX_CHAR_H_MM, avail_text / text_h_coeff)
+    # 手动指定字高 (--char-h) 优先, 否则按可用高度自动(上限12mm)
+    if args.char_h is not None:
+        char_h = args.char_h
+    else:
+        char_h = min(MAX_CHAR_H_MM, avail_text / text_h_coeff)
     print(f"布局: 字高 {char_h:.1f}mm, 图文间距 {gap:.0f}mm")
 
     # ── 文字轨迹 (先以底部=0 测量实际笔画高度) ──
@@ -96,17 +115,28 @@ def main():
         img_zone_h = (CANVAS_HEIGHT_MM - TOP_MARGIN_MM) - img_zone_bottom
         print(f"手动定位: 文字底部 y={args.text_bottom:.0f}")
     else:
-        # 总体居中模式: 图片在上、文字在下, 组合体垂直居中
+        # 总体居中模式: 组合体垂直居中
         img_h = CANVAS_WIDTH_MM * h_px / w_px
         max_img_h = CANVAS_HEIGHT_MM - text_span - gap - 2 * MIN_LAYOUT_MARGIN_MM
         img_h = min(img_h, max_img_h)
         img_h = max(img_h, MIN_IMAGE_H_MM)
+        # 手动限制图片高度 (竖长图场景, 给文字区留更宽松空间)
+        if args.max_img_h is not None:
+            img_h = min(img_h, args.max_img_h)
         total_h = img_h + gap + text_span
         margin = (CANVAS_HEIGHT_MM - total_h) / 2
-        text_traj[:, 1] += ((margin + text_span) - text_high)
-        img_zone_bottom = margin + text_span + gap
-        img_zone_h = img_h
-        print(f"总体居中: 上下留白 {margin:.0f}mm, 图片高 {img_h:.0f}mm")
+        if args.text_top:
+            # 文字在上、图片在下: 文字贴顶, 图片在文字下方
+            text_traj[:, 1] += ((margin + total_h - text_span) + (text_span - text_high))
+            img_zone_bottom = margin
+            img_zone_h = img_h
+            print(f"文字在上: 上下留白 {margin:.0f}mm, 图片高 {img_h:.0f}mm")
+        else:
+            # 图片在上、文字在下 (默认)
+            text_traj[:, 1] += ((margin + text_span) - text_high)
+            img_zone_bottom = margin + text_span + gap
+            img_zone_h = img_h
+            print(f"总体居中: 上下留白 {margin:.0f}mm, 图片高 {img_h:.0f}mm")
 
     text_high = text_traj[:, 1].max()
     print(f"  文字实际笔画 y[{text_traj[:,1].min():.1f},{text_high:.1f}]")
@@ -114,7 +144,7 @@ def main():
 
     # ── 图片轨迹 (上部区域) ──
     if args.mode == "线条骨架":
-        _, contours = extract_skeleton_contours(img)
+        _, contours = extract_skeleton_contours(img, adaptive=args.adaptive)
     else:
         _, contours = extract_contours(img)
     if not contours:
@@ -126,11 +156,14 @@ def main():
     step_mm = BASE_STEP_DIST_MM * args.speed
     img_traj = contours_to_trajectory(
         contours, w_px, h_px, step_mm=step_mm, fit_mode="居中留白",
-        area=(0, img_zone_bottom, CANVAS_WIDTH_MM, img_zone_h))
+        area=(0, img_zone_bottom, CANVAS_WIDTH_MM, img_zone_h),
+        order_mode=args.order,
+        replace_texts=[p.strip() for p in args.replace_text.replace("；", ";").split(";") if p.strip()]
+        if args.replace_text else None)
 
-    # ── 拼接: 图片 → 空移 → 文字 ──
-    move_seg = _move_xy(img_traj[-1, :2], text_traj[0, :2], step_mm)
-    final = np.concatenate([img_traj, move_seg, text_traj]).astype(np.float32)
+    # ── 拼接: 文字 → 空移 → 图片 (先写文字, 再画图片) ──
+    move_seg = _move_xy(text_traj[-1, :2], img_traj[0, :2], step_mm)
+    final = np.concatenate([text_traj, move_seg, img_traj]).astype(np.float32)
 
     np.save(args.output, final)
     total_time_s = len(final) * 10 / 1000
