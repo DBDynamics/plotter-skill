@@ -34,8 +34,11 @@ python scripts/deploy.py
 ```
 
 Prerequisite: SSH passwordless login to the device (or set up keys). Device
-address can be changed in `scripts/config.py` (DEVICE_IP / DEVICE_USER /
-REMOTE_DIR; default remote working dir is `/root`). Deploy/upload use
+address comes from the **`PLOTTER_HOST` env var** (falls back to
+`192.168.10.146` in `scripts/config.py`); other knobs are DEVICE_USER /
+REMOTE_DIR (default remote working dir is `/root`). Because the V3s takes a
+DHCP lease and has already moved IP once (.109 → .146), prefer
+`export PLOTTER_HOST=<ip>` over editing code. Deploy/upload use
 `scp -O` (legacy protocol) because the V3s system has no sftp-server —
 handled inside the scripts, no manual steps needed.
 
@@ -150,11 +153,14 @@ to apply — they must be re-deployed with `scripts/deploy.py`.
 ping -c 3 192.168.10.109          # 100% 丢包 = 主机不在线，不是网络坏了
 arp -a | grep 192.168.10          # 该 IP 显示 (incomplete) 也说明主机不在
 
-# 扫网段里开着 22 端口的主机（线程池 TCP 探测，几秒钟）
-python3 -c "import socket,concurrent.futures as cf; ...192.168.10.1-254:22..."
+# 扫网段里开着 22 端口的主机（用 nc 逐个探；线程池 socket 探测在这个网段会漏报）
+seq 1 254 | xargs -P 60 -I{} sh -c 'nc -z -G 3 -w 3 192.168.10.{} 22 && echo 192.168.10.{}'
 
 # 用 hostname=DBD + /root/libgantry.py 存在来确认是画图机
 for ip in <候选>; do ssh -o BatchMode=yes root@$ip "hostname; test -f /root/libgantry.py && echo PLOTTER"; done
+
+# 找到新 IP 后不用改代码，直接:
+export PLOTTER_HOST=<新IP>
 ```
 
 找到新 IP 后**看 uptime** 判断严重程度：
