@@ -1,5 +1,7 @@
 """全局配置常量"""
 
+import os
+
 # 画布尺寸 (mm) — 输出轨迹最大范围
 CANVAS_WIDTH_MM = 150
 CANVAS_HEIGHT_MM = 250
@@ -45,6 +47,8 @@ WINDOW_HEIGHT = 800
 
 # ── 画图机设备配置 (V3s 控制器) ──
 # 轨迹通过 scp 上传、ssh 在设备上播放; 设备端脚本需先部署 (python deploy.py)
-DEVICE_IP = "192.168.10.109"
+# 画图机 V3s 走 DHCP，换过 IP (.109 → .146)。优先读环境变量 PLOTTER_HOST,
+# 避免再出现「换 IP 就得改代码」; 未设时回退到最近一次实证过的地址。
+DEVICE_IP = os.getenv("PLOTTER_HOST", "192.168.10.146")
 DEVICE_USER = "root"
 REMOTE_DIR = "/root"   # 设备端工作目录: 脚本/轨迹均部署到 /root
